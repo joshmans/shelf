@@ -103,3 +103,17 @@ def test_token_info_says_whether_it_may_write(client, editor_user, db):
     client.cookies.clear()
     assert client.get("/api/v1/token", headers=write).json() == {"can_write": True}
     assert client.get("/api/v1/token", headers=read).json() == {"can_write": False}
+
+
+def test_an_older_database_gains_the_column_without_taking_a_version_number(tmp_path):
+    from app import database
+
+    path = tmp_path / "old.db"
+    database.prepare_database(path)
+    with database.get_db(path) as db:
+        db.execute("ALTER TABLE api_tokens DROP COLUMN can_write")
+    database.prepare_database(path)
+    with database.get_db(path) as db:
+        assert "can_write" in [r["name"] for r in db.execute("PRAGMA table_info(api_tokens)")]
+        assert db.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == max(
+            v for v, _, _ in database.MIGRATIONS)

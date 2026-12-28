@@ -1218,8 +1218,6 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      """INSERT OR IGNORE INTO settings (key, value)
         SELECT 'feature.trip', '0'
         WHERE EXISTS (SELECT 1 FROM users)"""),
-    (149, "Add api_tokens can_write",
-     "ALTER TABLE api_tokens ADD COLUMN can_write INTEGER NOT NULL DEFAULT 0"),
 )
 
 MIGRATION_TABLES = """
@@ -2600,6 +2598,19 @@ def refuse_newer_schema(conn: sqlite3.Connection) -> None:
         raise NewerDatabaseError(found, supported)
 
 
+def _add_token_can_write(db: sqlite3.Connection) -> list[str]:
+    """Add `api_tokens.can_write` to a database made before write tokens.
+
+    Deliberately not a numbered migration while this lives in a fork: a number
+    taken here would make the next upstream release skip its own migration of
+    that number, and would make upstream refuse the database as too new.
+    """
+    if any(r["name"] == "can_write" for r in db.execute("PRAGMA table_info(api_tokens)")):
+        return []
+    db.execute("ALTER TABLE api_tokens ADD COLUMN can_write INTEGER NOT NULL DEFAULT 0")
+    return ["Added api_tokens.can_write"]
+
+
 def prepare_database(path: Path | None = None) -> list[str]:
     """Bring the database at `path` (default: the live one) to this release's schema.
 
@@ -2610,6 +2621,7 @@ def prepare_database(path: Path | None = None) -> list[str]:
     with get_db(path) as db:
         db.executescript(SCHEMA)
         migration_logs = _run_migrations(db)
+        migration_logs += _add_token_can_write(db)
     # Planner statistics (Households 1b, G180). The keys now
     # lead with household_id, and without statistics SQLite reads that index
     # as selective: with one household it then walks every row of it and
