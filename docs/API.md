@@ -197,6 +197,29 @@ a script that saves every cover in a large library should pace itself.
   `id`, `title`, `authors`, `series_name`, `series_position`, `release_date`
   and `cover_url` (Hardcover's own image address).
 
+## Writing: scan, lend, return
+
+Tokens are read-only unless you tick **Allow adding and lending** when you make
+one. A write token acts as its owner, capped at member, and only while the owner
+may edit that library. It never gets server administration.
+
+| route | body | does |
+|---|---|---|
+| `POST /api/v1/scan` | `{"code", "mode", "media_type", "location_id", "borrower_id"}` | What a scan on the Scan page does. `mode`: `add`, `wishlist`, `lend`, `return`, `move`, `lookup`, `quick_rate` |
+| `POST /api/v1/items/{id}/lend` | `{"borrower_id"}` | Lends the item |
+| `POST /api/v1/items/{id}/return` | none | Checks it back in |
+| `GET /api/v1/borrowers` | | Borrowers, for the lend picker |
+| `GET /api/v1/locations` | | Locations, for the scan picker |
+| `GET /api/v1/token` | | `{"can_write"}`: may this token add and lend? |
+
+The scan, lend and return routes answer `{"ok", "status", "message", "item_id",
+"title", "authors", "media_type"}`. `status` is the Scan page's card status
+(`added`, `duplicate`, `found`, `not_found`, `checked_out`, …). `needs_choice`
+means Shelf wants someone to pick between matches; nothing was filed, so finish
+that scan on the web.
+
+A write request can touch items marked private, as its owner could in a browser.
+
 ## Errors
 
 | status | body `error` | when |

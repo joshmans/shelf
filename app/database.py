@@ -1218,6 +1218,8 @@ MIGRATIONS: Sequence[tuple[int, str, str | Callable[[sqlite3.Connection], None]]
      """INSERT OR IGNORE INTO settings (key, value)
         SELECT 'feature.trip', '0'
         WHERE EXISTS (SELECT 1 FROM users)"""),
+    (149, "Add api_tokens can_write",
+     "ALTER TABLE api_tokens ADD COLUMN can_write INTEGER NOT NULL DEFAULT 0"),
 )
 
 MIGRATION_TABLES = """
@@ -1747,7 +1749,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     prefix       TEXT NOT NULL,
     last_used_at TEXT,
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-    household_id INTEGER REFERENCES households(id) ON DELETE CASCADE
+    household_id INTEGER REFERENCES households(id) ON DELETE CASCADE,
+    can_write    INTEGER NOT NULL DEFAULT 0
 );
 
 -- External sign-in identities: one provider account (issuer, subject) per
